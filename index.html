@@ -1,0 +1,437 @@
+<!-- language: HTML, file: index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>prompt.txt</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    position: fixed;
+    inset: 0;
+    background: #202124;
+    color: #e8eaed;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 14px;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+  }
+
+  /* --- Top browser-like bar (minimal, nothing fake-looking) --- */
+  .top {
+    height: 42px;
+    background: #292a2d;
+    border-bottom: 1px solid #3c4043;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 10px;
+    color: #9aa0a6;
+    font-size: 12.5px;
+  }
+
+  .top .tab {
+    background: #202124;
+    color: #e8eaed;
+    padding: 6px 12px;
+    border-radius: 6px 6px 0 0;
+    font-size: 12.5px;
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* --- Body blank --- */
+  .page {
+    position: absolute;
+    top: 42px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #202124;
+  }
+
+  /* --- Bottom download shelf (Chrome desktop style) --- */
+  .shelf {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #292a2d;
+    border-top: 1px solid #3c4043;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    z-index: 20;
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background 0.12s;
+  }
+
+  .item:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .file-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: #3c4043;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+
+  .file-icon svg {
+    width: 18px;
+    height: 18px;
+    fill: #e8eaed;
+  }
+
+  .meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .name {
+    font-size: 13.5px;
+    color: #e8eaed;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 280px;
+  }
+
+  .sub {
+    font-size: 11.5px;
+    color: #9aa0a6;
+    margin-top: 2px;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+
+  .btn {
+    background: #8ab4f8;
+    color: #202124;
+    border: 0;
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .btn:hover {
+    background: #aecbfa;
+  }
+
+  .close {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: #9aa0a6;
+    cursor: pointer;
+    font-size: 16px;
+  }
+
+  .close:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #e8eaed;
+  }
+
+  /* Mobile fallback: centered sheet instead of bottom shelf */
+  @media (max-width: 640px) {
+    .shelf {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    }
+    .item { justify-content: flex-start; }
+    .actions { justify-content: flex-end; }
+  }
+
+  /* --- STAGE 2: BSOD --- */
+  #bsod {
+    position: absolute;
+    inset: 0;
+    background: #0078D7;
+    color: #fff;
+    display: none;
+    cursor: none;
+    z-index: 100;
+  }
+
+  #bsod.show { display: block; }
+
+  .wrap {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 11vw;
+  }
+
+  .face {
+    font-size: clamp(56px, 9.5vw, 130px);
+    font-weight: 200;
+    line-height: 1;
+    margin-bottom: 2.2vw;
+    letter-spacing: -0.02em;
+  }
+
+  .msg {
+    font-size: clamp(14px, 1.75vw, 24px);
+    font-weight: 300;
+    line-height: 1.38;
+    margin-bottom: 2.6vw;
+    max-width: 78vw;
+  }
+
+  .pct {
+    font-size: clamp(14px, 1.75vw, 24px);
+    font-weight: 300;
+    margin-bottom: 3.2vw;
+  }
+
+  .qr {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.8vw;
+  }
+
+  .qrbox {
+    width: clamp(64px, 7.2vw, 108px);
+    height: clamp(64px, 7.2vw, 108px);
+    background: #fff;
+    padding: 0.55vw;
+    flex: 0 0 auto;
+  }
+
+  .qrbox svg { width: 100%; height: 100%; display: block; }
+
+  .qrtext {
+    font-size: clamp(10px, 1.15vw, 16px);
+    font-weight: 300;
+    line-height: 1.45;
+  }
+
+  .qrtext b { font-weight: 600; }
+
+  .scan {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #7fc4ff, transparent);
+    animation: scan 2.4s linear infinite;
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  @keyframes scan {
+    0%   { top: 0; }
+    100% { top: 100%; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Decoy -->
+  <div class="top" id="decoy-top">
+    <div class="tab">prompt.txt</div>
+  </div>
+
+  <div class="page" id="decoy-page"></div>
+
+  <div class="shelf" id="decoy-shelf">
+    <div class="item" id="dl-item">
+      <div class="file-icon">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm1 7V3.5L18.5 9H15zM8 13h8v2H8v-2zm0 4h8v2H8v-2z"/></svg>
+      </div>
+      <div class="meta">
+        <div class="name">prompt.txt</div>
+        <div class="sub">1.2 KB · Text Document</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="open-btn">Open</button>
+      <div class="close" title="Close">&#x2715;</div>
+    </div>
+  </div>
+
+  <!-- BSOD -->
+  <div id="bsod">
+    <div class="scan"></div>
+    <div class="wrap">
+      <div class="face">:(</div>
+      <div class="msg">
+        Your PC ran into a problem and needs to restart.
+        We're just collecting some error info, and then we'll restart for you.
+      </div>
+      <div class="pct"><span id="pct">0</span>% complete</div>
+      <div class="qr">
+        <div class="qrbox">
+          <svg viewBox="0 0 21 21" shape-rendering="crispEdges">
+            <rect width="21" height="21" fill="#fff"/>
+            <g fill="#000">
+              <rect x="0" y="0" width="7" height="7"/>
+              <rect x="1" y="1" width="5" height="5" fill="#fff"/>
+              <rect x="2" y="2" width="3" height="3"/>
+              <rect x="14" y="0" width="7" height="7"/>
+              <rect x="15" y="1" width="5" height="5" fill="#fff"/>
+              <rect x="16" y="2" width="3" height="3"/>
+              <rect x="0" y="14" width="7" height="7"/>
+              <rect x="1" y="15" width="5" height="5" fill="#fff"/>
+              <rect x="2" y="16" width="3" height="3"/>
+              <rect x="9" y="0" width="1" height="3"/>
+              <rect x="11" y="1" width="1" height="4"/>
+              <rect x="9" y="5" width="3" height="1"/>
+              <rect x="9" y="7" width="1" height="2"/>
+              <rect x="11" y="8" width="2" height="1"/>
+              <rect x="14" y="9" width="1" height="3"/>
+              <rect x="16" y="10" width="2" height="1"/>
+              <rect x="18" y="9" width="1" height="5"/>
+              <rect x="9" y="11" width="2" height="1"/>
+              <rect x="12" y="12" width="1" height="2"/>
+              <rect x="14" y="13" width="3" height="1"/>
+              <rect x="18" y="15" width="1" height="2"/>
+              <rect x="9" y="14" width="1" height="3"/>
+              <rect x="11" y="16" width="2" height="1"/>
+              <rect x="14" y="16" width="1" height="2"/>
+              <rect x="16" y="17" width="3" height="1"/>
+              <rect x="9" y="19" width="3" height="1"/>
+              <rect x="13" y="19" width="2" height="1"/>
+              <rect x="17" y="19" width="3" height="1"/>
+            </g>
+          </svg>
+        </div>
+        <div class="qrtext">
+          For more information about this issue and possible fixes, visit
+          <b>https://www.windows.com/stopcode</b><br><br>
+          If you call a support person, give them this info:<br>
+          <b>Stop code: CRITICAL_PROCESS_DIED</b>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  var decoyTop = document.getElementById("decoy-top");
+  var decoyPage = document.getElementById("decoy-page");
+  var decoyShelf = document.getElementById("decoy-shelf");
+  var bsod = document.getElementById("bsod");
+  var root = document.documentElement;
+  var pctEl = document.getElementById("pct");
+  var pct = 0;
+  var armed = false;
+
+  function enterFullscreen() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    var req = root.requestFullscreen
+      || root.webkitRequestFullscreen
+      || root.webkitRequestFullScreen
+      || root.msRequestFullscreen;
+    if (req) {
+      try {
+        var r = req.call(root);
+        if (r && typeof r.catch === "function") r.catch(function () {});
+      } catch (e) {}
+    }
+  }
+
+  function showBsod() {
+    decoyTop.style.display = "none";
+    decoyPage.style.display = "none";
+    decoyShelf.style.display = "none";
+    bsod.classList.add("show");
+    document.title = ":(";
+
+    setInterval(function () {
+      pct = (pct + 1) % 101;
+      if (pctEl) pctEl.textContent = pct;
+    }, 400);
+
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock("landscape").catch(function () {});
+      }
+    } catch (e) {}
+
+    try {
+      if (navigator.keyboard && navigator.keyboard.lock) {
+        navigator.keyboard.lock().catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function trigger(e) {
+    if (e) e.preventDefault();
+    enterFullscreen();
+    showBsod();
+  }
+
+  function arm() {
+    armed = true;
+    document.getElementById("open-btn").addEventListener("click", trigger, { once: true });
+    document.getElementById("dl-item").addEventListener("click", trigger, { once: true });
+  }
+
+  arm();
+
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  function onFsChange() {
+    var fs = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fs && bsod.classList.contains("show")) {
+      bsod.classList.remove("show");
+      decoyTop.style.display = "";
+      decoyPage.style.display = "";
+      decoyShelf.style.display = "";
+      document.title = "prompt.txt";
+      arm();
+    }
+  }
+
+  document.addEventListener("fullscreenchange", onFsChange);
+  document.addEventListener("webkitfullscreenchange", onFsChange);
+})();
+</script>
+</body>
+</html>
